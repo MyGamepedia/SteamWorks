@@ -17,6 +17,7 @@
 */
 
 #include "swhttprequest.h"
+#include <IContentPaths.h>
 
 #include <cstdio>
 
@@ -473,6 +474,8 @@ static cell_t sm_SetHTTPRequestRawPostBodyFromFile(IPluginContext *pContext, con
 
 	char szFinalPath[PLATFORM_MAX_PATH];
 	smutils->BuildPath(Path_Game, szFinalPath, sizeof(szFinalPath), "%s", pFilePath);
+	if (auto *paths = SourceMod::IContentPaths::Request(sharesys, myself))
+		paths->ResolveRead(szFinalPath);
 
 	FILE *pInputFile = fopen(szFinalPath, "rb");
 	if (!pInputFile)
@@ -588,6 +591,13 @@ static cell_t sm_WriteHTTPResponseBodyToFile(IPluginContext *pContext, const cel
 	char szFinalPath[PLATFORM_MAX_PATH];
 	g_pSM->BuildPath(Path_Game, szFinalPath, sizeof(szFinalPath), "%s", pFilePath);
 
+	auto *paths = SourceMod::IContentPaths::Request(sharesys, myself);
+	if (paths && !paths->PrepareWrite(szFinalPath))
+	{
+		delete [] pBuffer;
+		return pContext->ThrowNativeError("Cannot prepare output path: %s", szFinalPath);
+	}
+
 	FILE *pOutputFile = fopen(szFinalPath, "wb");
 
 	if (!pOutputFile)
@@ -596,12 +606,9 @@ static cell_t sm_WriteHTTPResponseBodyToFile(IPluginContext *pContext, const cel
 		return pContext->ThrowNativeError("Unable to open %s for writing. errno: %d", szFinalPath, errno);
 	}
 
-	fwrite(pBuffer, sizeof(char), size, pOutputFile);
-
+	size_t written = fwrite(pBuffer, sizeof(char), size, pOutputFile);
 	delete [] pBuffer;
-	fclose(pOutputFile);
-
-	return 1;
+	return fclose(pOutputFile) == 0 && written == size;
 }
 
 static cell_t sm_GetHTTPStreamingResponseBodyData(IPluginContext *pContext, const cell_t *params)

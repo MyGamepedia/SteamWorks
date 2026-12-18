@@ -16,6 +16,7 @@
 	Author: Kyle Sanderson (KyleS).
 */
 #include "swgamedata.h"
+#include <IContentPaths.h>
 
 SteamWorksGameData::SteamWorksGameData()
 {
@@ -24,6 +25,8 @@ SteamWorksGameData::SteamWorksGameData()
 	
 	/* LoadGameConfigFile will verbosely error out, we need to check this since it's optional. */
 	smutils->BuildPath(Path_SM, buffer, sizeof(buffer), "gamedata/steamworks.txt");
+	if (auto *paths = SourceMod::IContentPaths::Request(sharesys, myself))
+		paths->ResolveRead(buffer);
 	if (libsys->PathExists(buffer) && libsys->IsPathFile(buffer))
 	{
 		gameconfs->LoadGameConfigFile("steamworks", &this->pGameConf, buffer, sizeof(buffer));
